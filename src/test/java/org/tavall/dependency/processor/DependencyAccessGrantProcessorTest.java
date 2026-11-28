@@ -1,6 +1,8 @@
-package org.tavall.dependency.access;
+package org.tavall.dependency.processor;
 
 import org.junit.jupiter.api.Test;
+import org.tavall.dependency.access.DependencyAccessSourceLowerer;
+import org.tavall.dependency.access.DependencyAccessTestCompiler;
 import org.tavall.dependency.annotations.DelegatesTo;
 
 import java.lang.reflect.Method;

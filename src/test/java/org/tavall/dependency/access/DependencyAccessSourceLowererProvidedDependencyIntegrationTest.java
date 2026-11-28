@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
-class ProvidedDependencyGeneratedAccessTest {
+class DependencyAccessSourceLowererProvidedDependencyIntegrationTest {
     @Test
     void expandedFactoryAndConsumerCompileAndBootstrapThroughTypedGetters() throws Exception {
         Map<String, String> sources = new LinkedHashMap<>();

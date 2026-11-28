@@ -17,11 +17,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-final class DependencyAccessTestCompiler {
+public final class DependencyAccessTestCompiler {
     private DependencyAccessTestCompiler() {
     }
 
-    static Path compileSources(Map<String, String> sourcesByQualifiedName) {
+    public static Path compileSources(Map<String, String> sourcesByQualifiedName) {
         if (sourcesByQualifiedName == null || sourcesByQualifiedName.isEmpty()) {
             throw new IllegalArgumentException("sourcesByQualifiedName is required");
         }
@@ -67,7 +67,7 @@ final class DependencyAccessTestCompiler {
         }
     }
 
-    static URLClassLoader createClassLoader(Path outputDirectory) {
+    public static URLClassLoader createClassLoader(Path outputDirectory) {
         try {
             URL outputUrl = outputDirectory.toUri().toURL();
             return new URLClassLoader(
@@ -78,7 +78,7 @@ final class DependencyAccessTestCompiler {
         }
     }
 
-    static Class<?> loadClass(Path outputDirectory, String qualifiedName) {
+    public static Class<?> loadClass(Path outputDirectory, String qualifiedName) {
         try (URLClassLoader loader = createClassLoader(outputDirectory)) {
             return Class.forName(qualifiedName, true, loader);
         } catch (Exception exception) {

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DependencyAccessFiveDependencyIntegrationTest {
+class DependencyAccessSourceLowererFiveDependencyIntegrationTest {
 
     @AfterEach
     void clearDependencies() {
