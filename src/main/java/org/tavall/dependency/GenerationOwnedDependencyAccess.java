@@ -1,6 +1,8 @@
 package org.tavall.dependency;
 
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import org.tavall.dependency.maps.interfaces.IDependencyMap;
 
 /**
@@ -23,6 +25,26 @@ public abstract class GenerationOwnedDependencyAccess implements IDependencyAcce
     private volatile IDependencyMap owner;
     private volatile boolean retired;
     private final Object bindingLock = new Object();
+
+    private final Set<InvocationDependencyScope> invocations = new HashSet<>();
+
+    /**
+     * Opens a scope for one invocation, reserving the given value tokens even before publication.
+     * The caller closes the scope at the invocation boundary. Unbinding this owner also closes it.
+     */
+    public final InvocationDependencyScope openInvocation(Class<?>... valueTypes) {
+        synchronized (bindingLock) {
+            InvocationDependencyScope scope = new InvocationDependencyScope(this, getDependencyMap(), valueTypes);
+            invocations.add(scope);
+            return scope;
+        }
+    }
+
+    final void forgetInvocation(InvocationDependencyScope scope) {
+        synchronized (bindingLock) {
+            invocations.remove(scope);
+        }
+    }
 
     /**
      * Binds this instance to an authoritative dependency generation map.
@@ -61,12 +83,30 @@ public abstract class GenerationOwnedDependencyAccess implements IDependencyAcce
      * @param dependencyMap the dependency map attempting to unbind this instance
      */
     public final void unbindDependencyGeneration(IDependencyMap dependencyMap) {
+        Set<InvocationDependencyScope> closing;
         synchronized (bindingLock) {
             if (owner != dependencyMap) return;
             owner = null;
             retired = true;
+            closing = Set.copyOf(invocations);
+            invocations.clear();
         }
-        onDependencyGenerationUnbound();
+        RuntimeException failure = null;
+        for (InvocationDependencyScope scope : closing) {
+            try {
+                scope.close();
+            } catch (RuntimeException cleanup) {
+                if (failure == null) failure = cleanup;
+                else failure.addSuppressed(cleanup);
+            }
+        }
+        try {
+            onDependencyGenerationUnbound();
+        } catch (RuntimeException cleanup) {
+            if (failure == null) failure = cleanup;
+            else failure.addSuppressed(cleanup);
+        }
+        if (failure != null) throw failure;
     }
 
     /** Infrastructure verifies parent references before permitting mutation through an alias. */

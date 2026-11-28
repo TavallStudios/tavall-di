@@ -162,6 +162,53 @@ No tracked license file is present in the current repository tree.
 
 See [Generation-owned dependency access](docs/GENERATION_OWNED_DEPENDENCY_ACCESS.md) for managed registration, aliases, parent references and stale-reference rejection. Root CI is [`.tavallci/ci.yaml`](.tavallci/ci.yaml). This module is a `SYSTEM` with a secondary `LIBRARY` role, composed by its consuming runtime; it owns no independent process.
 
+## Invocation-owned typed access
+
+A CLI composition boundary starts one scope per command execution from an already
+bound `GenerationOwnedDependencyAccess` owner. Reserve the parser input and
+result types when opening it. Publish parser-created values before binding a fresh
+adapter, and publish the result before calling logic that reads it.
+
+```java
+try (var invocation = commandGeneration.openInvocation(
+        GitHubRepositoryReference.class, WorkGraphIssueIntakeResult.class)) {
+    invocation.publish(GitHubRepositoryReference.class, parsedReference);
+    var adapter = invocation.bind(WorkGraphIssueIntakeAdapter.class, new WorkGraphIssueIntakeAdapter());
+    var result = adapter.execute();
+    invocation.publish(WorkGraphIssueIntakeResult.class, result);
+    return adapter.render();
+}
+```
+
+```java
+@DelegatesTo
+final class WorkGraphIssueIntakeAdapter extends GenerationOwnedDependencyAccess
+        implements DependencyAccess<GitHubRepositoryReference,
+                WorkGraphIssueIntakeResult, IWorkGraphIssueIntakeHandler> {
+
+    WorkGraphIssueIntakeResult execute() {
+        return getInstance().workGraphIssueIntakeHandler()
+                .intake(getInstance().gitHubRepositoryReference());
+    }
+
+    String render() {
+        return getInstance().workGraphIssueIntakeResult().toString();
+    }
+}
+```
+
+Register `IWorkGraphIssueIntakeHandler` in the owning generation before opening a
+scope. Expanded access uses the usual Tavall source lowerer. A reserved type is
+absent until its one non-null publication. A named getter requires the value
+and fails if it is absent. Nested commands open a fresh scope from the same
+generation owner. They supply their own values.
+
+Use try-with-resources for synchronous invocation. For asynchronous invocation,
+the CLI boundary retains the scope until completion and closes it on success,
+failure or cancellation. Capture the returned result or rendered output before
+closing. Generation unbind, replacement and unload also close open scopes.
+Retained adapters and generated getters reject lookup after closure.
+
 ## Provided dependencies
 
 Third-party factories implement `IDependencyFactory<T>.create()` and use the existing typed `DependencyAccess` and named getters for inputs. Consumers use the same pattern. See [Provided dependencies](docs/PROVIDED_DEPENDENCIES.md) for the factory/consumer example, generated access, bootstrap ordering and scoped lifecycle contract.
