@@ -29,9 +29,8 @@ public final class DependencyAccessSourceLowerer {
     private static final String DEPENDENCY_ACCESS_NAME = "DependencyAccess";
     private static final Pattern PACKAGE_PATTERN = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
     private static final Pattern IMPORT_PATTERN = Pattern.compile("(?m)^\\s*import\\s+[^;]+;");
-    private static final Pattern CLASS_PATTERN = Pattern.compile("\\bclass\\s+([A-Za-z_$][A-Za-z0-9_$]*)");
     private static final Pattern TYPE_DECLARATION_PATTERN = Pattern.compile(
-            "\\b(?:class|interface|enum|record)\\s+[A-Za-z_$][A-Za-z0-9_$]*");
+            "\\b(class|interface|enum|record)\\s+([A-Za-z_$][A-Za-z0-9_$]*)");
 
     /**
      * Lowers all source files and adds generated access sources to the returned map.
@@ -79,18 +78,25 @@ public final class DependencyAccessSourceLowerer {
 
         String normalizedSource = normalizeLineEndings(source);
         String maskedSource = maskCommentsAndLiterals(normalizedSource);
-        Matcher classMatcher = CLASS_PATTERN.matcher(maskedSource);
-        if (!classMatcher.find()) {
+        Matcher typeMatcher = TYPE_DECLARATION_PATTERN.matcher(maskedSource);
+        String className = null;
+        int classKeywordIndex = -1;
+        while (typeMatcher.find()) {
+            if (!isTopLevelDeclaration(maskedSource, typeMatcher.start())) {
+                continue;
+            }
+            className = typeMatcher.group(2);
+            classKeywordIndex = typeMatcher.start();
+            break;
+        }
+        if (className == null) {
             return new LoweredSource(source, List.of());
         }
-
-        int classKeywordIndex = classMatcher.start();
-        int bodyStartIndex = normalizedSource.indexOf('{', classMatcher.end());
+        int bodyStartIndex = normalizedSource.indexOf('{', typeMatcher.end());
         if (bodyStartIndex < 0) {
             throw new IllegalArgumentException("Unable to find class body for " + qualifiedName);
         }
 
-        String className = classMatcher.group(1);
         String header = normalizedSource.substring(classKeywordIndex, bodyStartIndex);
         int relativeImplementsIndex = findWord(header, "implements");
         if (relativeImplementsIndex < 0) {
@@ -162,6 +168,19 @@ public final class DependencyAccessSourceLowerer {
         }
         String annotationAndDeclaration = declarationPrefix.substring(annotationStart);
         return !TYPE_DECLARATION_PATTERN.matcher(annotationAndDeclaration).find();
+    }
+
+    private static boolean isTopLevelDeclaration(String maskedSource, int declarationIndex) {
+        int depth = 0;
+        for (int index = 0; index < declarationIndex; index++) {
+            char current = maskedSource.charAt(index);
+            if (current == '{') {
+                depth++;
+            } else if (current == '}') {
+                depth--;
+            }
+        }
+        return depth == 0;
     }
 
     private String maskCommentsAndLiterals(String source) {
