@@ -159,6 +159,16 @@ public class DependencyMetaData<INTERFACE, INSTANCE>
 
     private INSTANCE instantiate(Class<? extends INSTANCE> dependencyInstanceClass) {
         try {
+            if (dependencyMap != org.tavall.dependency.maps.DependencyMap.getDependencyMap()
+                    && org.tavall.dependency.IDependencyAccess.class.isAssignableFrom(dependencyInstanceClass)) {
+                try {
+                    var constructor = dependencyInstanceClass.getConstructor(
+                            org.tavall.dependency.maps.interfaces.IDependencyMap.class);
+                    return constructor.newInstance(dependencyMap);
+                } catch (NoSuchMethodException ignored) {
+                    // Generation-owned consumers use no-arg construction and bind before initialization.
+                }
+            }
             var constructor = dependencyInstanceClass.getDeclaredConstructor();
             constructor.setAccessible(true);
             return constructor.newInstance();

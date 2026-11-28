@@ -1,4 +1,3 @@
-import org.gradle.api.tasks.Copy
 import java.util.zip.ZipFile
 
 plugins {
@@ -91,10 +90,13 @@ publishing {
     }
 }
 
-tasks.register<Copy>("tavallCiArtifact") {
+val tavallCiArtifact = tasks.register<Sync>("tavallCiArtifact") {
     val binaryJar = tasks.named<Jar>("jar")
     dependsOn(binaryJar)
     from(binaryJar.flatMap { it.archiveFile })
     into(layout.buildDirectory.dir("tavall-ci-artifacts"))
-    rename { "tavall-di.jar" }
+}
+
+tasks.assemble {
+    dependsOn(tavallCiArtifact)
 }

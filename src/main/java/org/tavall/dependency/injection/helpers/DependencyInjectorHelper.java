@@ -53,9 +53,27 @@ import java.util.jar.JarFile;
  */
 public class DependencyInjectorHelper<INTERFACE, INSTANCE>
         implements IDependencyInjectorHelper<INTERFACE, INSTANCE> {
-    private static final Set<BootstrapKey> BOOTSTRAPPED = ConcurrentHashMap.newKeySet();
-    private static final ConcurrentHashMap<BootstrapKey, Set<Class<?>>> REGISTERED_BINDINGS =
+    private static final ConcurrentHashMap<BootstrapKey, Set<Class<?>>> APPLICATION_BINDINGS =
             new ConcurrentHashMap<>();
+
+    private final DependencyMap dependencyMap;
+    private final java.util.Map<BootstrapKey, Set<Class<?>>> registeredBindings;
+
+    /** Uses the application DI map for compatibility with existing bootstrap callers. */
+    public DependencyInjectorHelper() {
+        this(DependencyMap.getDependencyMap());
+    }
+
+    /**
+     * Creates a bootstrap for the map owned by one module generation.
+     *
+     * @param dependencyMap the map provided by the owning runtime
+     */
+    public DependencyInjectorHelper(DependencyMap dependencyMap) {
+        this.dependencyMap = java.util.Objects.requireNonNull(dependencyMap, "dependencyMap");
+        registeredBindings = dependencyMap == DependencyMap.getDependencyMap()
+                ? APPLICATION_BINDINGS : new java.util.HashMap<>();
+    }
 
     private final Set<Class<?>> loadedInterfaces = ConcurrentHashMap.newKeySet();
     private final Set<Class<?>> loadedConcretes = ConcurrentHashMap.newKeySet();
@@ -79,21 +97,12 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
 
     @Override
     public void setupDISystem(ClassLoader loader) {
-        ClassLoader resolvedLoader = resolveClassLoader(loader);
-        BootstrapKey bootstrapKey = bootstrapKey(resolvedLoader);
-        if (BOOTSTRAPPED.contains(bootstrapKey) && isBootstrapCurrent(bootstrapKey)) {
-            Log.info("[DI] Bootstrap already completed for " + BASE_PACKAGE + " using "
-                    + resolvedLoader + ", skipping");
-            return;
-        }
-
-        BOOTSTRAPPED.add(bootstrapKey);
-        try {
-            runBootstrap(bootstrapKey, resolvedLoader, false);
-        } catch (RuntimeException | Error failure) {
-            BOOTSTRAPPED.remove(bootstrapKey);
-            REGISTERED_BINDINGS.remove(bootstrapKey);
-            throw failure;
+        synchronized (dependencyMap) {
+            ClassLoader resolvedLoader = resolveClassLoader(loader);
+            BootstrapKey bootstrapKey = bootstrapKey(resolvedLoader);
+            if (!isBootstrapCurrent(bootstrapKey)) {
+                runBootstrap(bootstrapKey, resolvedLoader, false);
+            }
         }
     }
 
@@ -104,12 +113,12 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
 
     @Override
     public void reloadDISystem(ClassLoader loader) {
-        ClassLoader resolvedLoader = resolveClassLoader(loader);
-        BootstrapKey bootstrapKey = bootstrapKey(resolvedLoader);
-        BOOTSTRAPPED.remove(bootstrapKey);
-        REGISTERED_BINDINGS.remove(bootstrapKey);
-        runBootstrap(bootstrapKey, resolvedLoader, true);
-        BOOTSTRAPPED.add(bootstrapKey);
+        synchronized (dependencyMap) {
+            ClassLoader resolvedLoader = resolveClassLoader(loader);
+            BootstrapKey bootstrapKey = bootstrapKey(resolvedLoader);
+            registeredBindings.remove(bootstrapKey);
+            runBootstrap(bootstrapKey, resolvedLoader, true);
+        }
     }
 
     private void runBootstrap(BootstrapKey bootstrapKey, ClassLoader loader, boolean reload) {
@@ -121,25 +130,25 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
         loadedConcretes.clear();
         loadedProviders.clear();
         scanPackage(BASE_PACKAGE, loader);
+        validateProvidedDeclarations();
         if (reload) {
             unregisterLoadedBindings();
         }
-        validateProvidedDeclarations();
-        DependencyMap map = DependencyMap.getDependencyMap();
-        synchronized (map) {
-            java.util.Map<Class<?>, IDependencyMetaData<?, ?>> previous = new java.util.LinkedHashMap<>(map);
-            BootstrapInitialization initialization = new BootstrapInitialization(new LinkedHashSet<>());
-            try {
-                initialization.pending.addAll(publishAnnotatedDependencies(true));
-                for (Class<?> providerType : loadedProviders) initializeProvider(providerType, initialization);
-                for (IDependencyMetaData<?, ?> metadata : initialization.pending) initializeManaged(metadata, initialization);
+        java.util.Map<Class<?>, IDependencyMetaData<?, ?>> previous = new java.util.LinkedHashMap<>(dependencyMap);
+        BootstrapInitialization initialization = new BootstrapInitialization(new LinkedHashSet<>());
+        try {
+            initialization.pending.addAll(publishAnnotatedDependencies(true));
+            for (Class<?> providerType : loadedProviders) initializeProvider(providerType, initialization);
+            for (IDependencyMetaData<?, ?> metadata : initialization.pending) initializeManaged(metadata, initialization);
+            if (dependencyMap == DependencyMap.getDependencyMap()) {
                 flushPendingCacheRegistryMetaData(loader);
-                REGISTERED_BINDINGS.put(bootstrapKey, registeredBindingKeys());
-            } catch (RuntimeException | Error failure) {
-                initialization.restoreSuppliers(failure);
-                rollbackBootstrap(previous, failure);
-                throw failure;
             }
+            registeredBindings.put(bootstrapKey, registeredBindingKeys());
+        } catch (RuntimeException | Error failure) {
+            registeredBindings.remove(bootstrapKey);
+            initialization.restoreSuppliers(failure);
+            rollbackBootstrap(previous, failure);
+            throw failure;
         }
 
         Log.warn(reload
@@ -149,7 +158,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
 
     /** Removes only this scan's changed bindings and restores any displaced metadata. */
     private void rollbackBootstrap(java.util.Map<Class<?>, IDependencyMetaData<?, ?>> previous, Throwable failure) {
-        DependencyMap map = DependencyMap.getDependencyMap();
+        DependencyMap map = dependencyMap;
         Set<Class<?>> bindings = registeredBindingKeys();
         for (Class<?> token : bindings) {
             IDependencyMetaData<?, ?> current = map.findMetaData(token);
@@ -202,12 +211,12 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
     }
 
     private boolean isBootstrapCurrent(BootstrapKey bootstrapKey) {
-        Set<Class<?>> expectedBindings = REGISTERED_BINDINGS.get(bootstrapKey);
+        Set<Class<?>> expectedBindings = registeredBindings.get(bootstrapKey);
         if (expectedBindings == null || expectedBindings.isEmpty()) {
             return false;
         }
         return expectedBindings.stream()
-                .allMatch(DependencyMap.getDependencyMap()::isInstanceRegistered);
+                .allMatch(dependencyMap::isInstanceRegistered);
     }
 
     /**
@@ -238,12 +247,15 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
             IDependencyInstance wrappedConcrete = new DependencyInstance(concreteType);
             IDependencyMetaData dependencyMetaData = reusePublished ? existingManagedMetadata(concreteType, delegatedTypes) : null;
             if (dependencyMetaData == null) {
-                dependencyMetaData = new DependencyMetaData();
+                dependencyMetaData = new DependencyMetaData(dependencyMap);
                 dependencyMetaDataHelper.populateMetaData(dependencyMetaData, wrappedType, wrappedConcrete);
                 if (dependencyMetaData.getDependencyInstance()
                         instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
                     // Metadata publication bypasses registerInstance; bind before any declared input or lifecycle runs.
-                    owned.bindDependencyGeneration(dependencyMetaData.getDependencyMap());
+                    owned.bindDependencyGeneration(dependencyMap);
+                } else if (dependencyMetaData.getDependencyInstance() instanceof org.tavall.dependency.IDependencyAccess access
+                        && access.getDependencyMap() != dependencyMap) {
+                    throw new IllegalArgumentException("Typed dependency access must use its owning generation map");
                 }
                 registeredMetaData.add(dependencyMetaData);
             }
@@ -253,7 +265,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
                 if (!seenBindings.add(binding)) {
                     continue;
                 }
-                DependencyMap.getDependencyMap().registerDependency(delegatedType, dependencyMetaData);
+                dependencyMap.registerDependency(delegatedType, dependencyMetaData);
                 registeredBindings++;
             }
         }
@@ -266,14 +278,14 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
     private IDependencyMetaData<?, ?> existingManagedMetadata(Class<?> concreteType, Set<Class<?>> tokens) {
         Set<IDependencyMetaData<?, ?>> candidates = new LinkedHashSet<>();
         for (Class<?> token : tokens) {
-            IDependencyMetaData<?, ?> metadata = DependencyMap.getDependencyMap().findMetaData(token);
+            IDependencyMetaData<?, ?> metadata = dependencyMap.findMetaData(token);
             if (metadata != null && metadata.getConcreteType() == concreteType) candidates.add(metadata);
         }
         if (candidates.isEmpty()) return null;
         if (candidates.size() != 1) throw new IllegalStateException("Conflicting metadata for " + concreteType.getName());
         IDependencyMetaData<?, ?> existing = candidates.iterator().next();
         for (Class<?> token : tokens) {
-            IDependencyMetaData<?, ?> mapped = DependencyMap.getDependencyMap().findMetaData(token);
+            IDependencyMetaData<?, ?> mapped = dependencyMap.findMetaData(token);
             if (mapped != null && mapped != existing) throw new IllegalStateException("Conflicting dependency token " + token.getName());
         }
         return existing;
@@ -285,7 +297,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void registerProvidedDependencies() {
         validateProvidedDeclarations();
-        DependencyMap map = DependencyMap.getDependencyMap();
+        DependencyMap map = dependencyMap;
         synchronized (map) {
             java.util.Map<Class<?>, IDependencyMetaData<?, ?>> previous = new java.util.LinkedHashMap<>(map);
             BootstrapInitialization initialization = new BootstrapInitialization(Set.of());
@@ -326,7 +338,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
             throw new IllegalStateException("Cyclic provided dependency construction: " + providerType.getName());
         }
         try {
-            DependencyMap map = DependencyMap.getDependencyMap();
+            DependencyMap map = dependencyMap;
             IDependencyFactory<?> factory = (IDependencyFactory<?>) map.findInstance(providerType);
             Set<Class<?>> tokens = resolveProvidedTypes(providerType);
             IDependencyMetaData<?, ?> liveProduct = restoreProvidedAliases(tokens);
@@ -348,7 +360,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
             initializeDeclaredInputs(factory, initialization);
             Class<?> primaryType = tokens.iterator().next();
             Class<?>[] aliases = tokens.stream().skip(1).toArray(Class<?>[]::new);
-            DependencyMap.getDependencyMap().registerFactoryWithInitialization((Class) primaryType, factory,
+            dependencyMap.registerFactoryWithInitialization((Class) primaryType, factory,
                     instance -> initializeDeclaredInputs(instance, initialization), aliases);
             initialization.completedProviders.add(providerType);
         } finally {
@@ -358,7 +370,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
 
     /** Repairs missing aliases through their existing metadata, without constructing another product. */
     private IDependencyMetaData<?, ?> restoreProvidedAliases(Set<Class<?>> tokens) {
-        DependencyMap map = DependencyMap.getDependencyMap();
+        DependencyMap map = dependencyMap;
         Set<IDependencyMetaData<?, ?>> candidates = new LinkedHashSet<>();
         for (Class<?> token : tokens) {
             IDependencyMetaData<?, ?> metadata = map.findMetaData(token);
@@ -397,7 +409,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
             for (Field field : current.getDeclaredFields()) {
                 Inject inject = field.getAnnotation(Inject.class);
                 if (inject != null && !Modifier.isStatic(field.getModifiers())) {
-                    if (!inject.optional() || DependencyMap.getDependencyMap().isInstanceRegistered(field.getType())
+                    if (!inject.optional() || dependencyMap.isInstanceRegistered(field.getType())
                             || providedTypeOwner(field.getType()) != null) initializeToken(field.getType(), initialization, instance);
                 }
             }
@@ -432,11 +444,11 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
     }
 
     private void initializeToken(Class<?> token, BootstrapInitialization initialization, Object requester) {
-        IDependencyMetaData<?, ?> published = DependencyMap.getDependencyMap().findMetaData(token);
+        IDependencyMetaData<?, ?> published = dependencyMap.findMetaData(token);
         if (published != null && published.getDependencyInstance() == requester) return;
         Class<?> provider = providedTypeOwner(token);
         if (provider != null) initializeProvider(provider, initialization);
-        IDependencyMetaData<?, ?> metadata = DependencyMap.getDependencyMap().findMetaData(token);
+        IDependencyMetaData<?, ?> metadata = dependencyMap.findMetaData(token);
         if (metadata == null) throw new IllegalStateException("No dependency registered for declared input " + token.getName());
         initializeManaged(metadata, initialization);
         if (isGeneratedAccess(metadata.getDependencyInstance())) {
@@ -499,12 +511,12 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
     private void unregisterLoadedBindings() {
         for (Class<?> concreteType : loadedConcretes) {
             validDelegatedTypes(concreteType)
-                    .forEach(DependencyMap.getDependencyMap()::removeDependency);
+                    .forEach(dependencyMap::removeDependency);
         }
         for (Class<?> providerType : loadedProviders) {
-            DependencyMap.getDependencyMap().removeDependency(providerType);
+            dependencyMap.removeDependency(providerType);
             resolveProvidedTypes(providerType)
-                    .forEach(DependencyMap.getDependencyMap()::removeDependency);
+                    .forEach(dependencyMap::removeDependency);
         }
     }
 

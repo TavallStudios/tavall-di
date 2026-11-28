@@ -9,6 +9,8 @@
 
 package org.tavall.dependency.maps;
 
+import org.tavall.dependency.GenerationOwnedDependencyAccess;
+import org.tavall.dependency.IDependencyAccess;
 import org.tavall.dependency.IDependencyFactory;
 import org.tavall.dependency.maps.interfaces.IDependencyMap;
 import org.tavall.dependency.metadata.DependencyMetaData;
@@ -51,6 +53,7 @@ public class DependencyMap
     @SuppressWarnings({"unchecked", "rawtypes"})
     public synchronized <T> T registerInstance(Class<T> dependencyType, T dependencyInstance) {
         validateRegistration(dependencyType, dependencyInstance);
+        validateAccessOwner(dependencyInstance);
         if (dependencyInstance instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
             return registerGenerationOwned(dependencyType, dependencyInstance, owned, () -> dependencyInstance);
         }
@@ -170,6 +173,7 @@ public class DependencyMap
             IDependencyFactory<? extends T> dependencyFactory,
             Set<Class<?>> dependencyTypes,
             java.util.function.Consumer<? super T> beforeInitialization) {
+        validateAccessOwner(instance);
         if (instance instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
             return registerGenerationOwned(dependencyType, instance, owned, dependencyFactory::create,
                     dependencyTypes, beforeInitialization);
@@ -208,6 +212,7 @@ public class DependencyMap
             Class<T> dependencyType,
             T instance,
             Supplier<? extends T> supplier) {
+        validateAccessOwner(instance);
         if (instance instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
             return registerGenerationOwned(dependencyType, instance, owned, supplier);
         }
@@ -306,6 +311,14 @@ public class DependencyMap
         if (failure != null) throw failure;
     }
 
+    private void validateAccessOwner(Object instance) {
+        if (instance instanceof IDependencyAccess access
+                && !(instance instanceof GenerationOwnedDependencyAccess)
+                && access.getDependencyMap() != this) {
+            throw new IllegalArgumentException("Typed dependency access must use its owning generation map");
+        }
+    }
+
     private <T> void validateRegistration(Class<T> dependencyType, T dependencyInstance) {
         if (dependencyType == null) {
             throw new IllegalArgumentException("[DependencyMap] dependency key is required");
@@ -348,6 +361,9 @@ public class DependencyMap
                         constructor = dependencyType.getConstructor(IDependencyMap.class);
                         return registerInstance(dependencyType, constructor.newInstance(this));
                     } catch (NoSuchMethodException ignored) {
+                        if (this != DEPENDENCY_MAP && IDependencyAccess.class.isAssignableFrom(dependencyType)) {
+                            throw new IllegalStateException("No dependency registered for " + dependencyType.getName());
+                        }
                         constructor = dependencyType.getConstructor();
                         return registerInstance(dependencyType, constructor.newInstance());
                     }
@@ -396,6 +412,7 @@ public class DependencyMap
             }
         }
 
+        validateAccessOwner(replacement);
         Object original = metaData.getDependencyInstance();
         if (replacement instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
             owned.bindDependencyGeneration(this);
