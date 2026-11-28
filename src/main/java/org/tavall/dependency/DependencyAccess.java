@@ -27,6 +27,9 @@ public interface DependencyAccess<ACCESS> extends IDependencyAccess {
     default ACCESS getInstance() {
         IDependencyMap map = getDependencyMap();
         Class<ACCESS> accessType = getDependencyAccessType();
+        if (map instanceof InvocationDependencyScope.AccessMap invocation) {
+            return invocation.getAccessInstance(accessType);
+        }
         ACCESS existing = map.findInstance(accessType);
         if (existing != null) {
             return existing;

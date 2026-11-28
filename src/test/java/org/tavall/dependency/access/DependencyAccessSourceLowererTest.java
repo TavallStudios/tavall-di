@@ -1,16 +1,84 @@
 package org.tavall.dependency.access;
 
 import org.junit.jupiter.api.Test;
+import org.tavall.dependency.DependencyAccess;
+import org.tavall.dependency.GenerationOwnedDependencyAccess;
+import org.tavall.dependency.maps.DependencyMap;
+
+import java.lang.reflect.InvocationTargetException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DependencyAccessSourceLowererTest {
+
+    @Test
+    void generatedNamedGettersUseTheInvocationViewAndRetireWithIt() throws Exception {
+        var lowered = new DependencyAccessSourceLowerer().lowerSources(Map.of(
+                "org.example.Command", """
+                        package org.example;
+                        import org.tavall.dependency.DependencyAccess;
+                        import org.tavall.dependency.GenerationOwnedDependencyAccess;
+                        import org.tavall.dependency.annotations.DelegatesTo;
+                        @DelegatesTo(java.io.Serializable.class)
+                        public final class Command extends GenerationOwnedDependencyAccess
+                                implements java.io.Serializable, DependencyAccess<Request, Result, Runnable> {
+                        }
+                        """,
+                "org.example.Request", "package org.example; public record Request(String value) {}",
+                "org.example.Result", "package org.example; public record Result(String value) {}"));
+        var generation = new DependencyMap();
+        var owner = generation.registerInstance(Owner.class, new Owner());
+        Runnable handler = new SharedHandler();
+        generation.registerInstance(Runnable.class, handler);
+        var output = DependencyAccessTestCompiler.compileSources(lowered);
+        try (var loader = DependencyAccessTestCompiler.createClassLoader(output)) {
+            var commandType = loader.loadClass("org.example.Command").asSubclass(GenerationOwnedDependencyAccess.class);
+            var requestType = loader.loadClass("org.example.Request").asSubclass(Record.class);
+            var resultType = loader.loadClass("org.example.Result").asSubclass(Record.class);
+            var request = requestType.getConstructor(String.class).newInstance("repository");
+            var result = resultType.getConstructor(String.class).newInstance("accepted");
+            Object namedAccess;
+            try (var invocation = owner.openInvocation(requestType, resultType)) {
+                publish(invocation, requestType, request);
+                var command = invocation.bind(GenerationOwnedDependencyAccess.class,
+                        commandType.getConstructor().newInstance());
+                namedAccess = ((DependencyAccess<?>) command).getInstance();
+                assertSame(request, namedAccess.getClass().getMethod("request").invoke(namedAccess));
+                var missing = assertThrows(InvocationTargetException.class,
+                        () -> namedAccess.getClass().getMethod("result").invoke(namedAccess));
+                assertInstanceOf(IllegalStateException.class, missing.getCause());
+                publish(invocation, resultType, result);
+                assertSame(result, namedAccess.getClass().getMethod("result").invoke(namedAccess));
+                assertSame(handler, namedAccess.getClass().getMethod("runnable").invoke(namedAccess));
+                assertSame(command, command.getDependencyMap().getInstance(java.io.Serializable.class));
+            }
+            var closed = assertThrows(InvocationTargetException.class,
+                    () -> namedAccess.getClass().getMethod("request").invoke(namedAccess));
+            assertInstanceOf(IllegalStateException.class, closed.getCause());
+        } finally {
+            generation.clear();
+        }
+    }
+
+    private static <T> void publish(org.tavall.dependency.InvocationDependencyScope invocation,
+                                    Class<T> type, Object value) {
+        invocation.publish(type, type.cast(value));
+    }
+
+    private static final class Owner extends GenerationOwnedDependencyAccess { }
+
+    private static final class SharedHandler implements Runnable {
+        @Override
+        public void run() { }
+    }
 
     @Test
     void preservesSingleDependencyAccessWithoutGeneration() {
