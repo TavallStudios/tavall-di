@@ -68,6 +68,50 @@ class ProvidedDependencyGeneratedAccessTest {
     }
 
     @Test
+    void generatedAccessReceivesTheGenerationMapAtAnnotationBootstrap() throws Exception {
+        var sources = Map.of(
+                "provided.scoped.Configuration", """
+                package provided.scoped;
+                public record Configuration(String endpoint) {}
+                """,
+                "provided.scoped.Consumer", """
+                package provided.scoped;
+                import org.tavall.dependency.DependencyAccess;
+                @org.tavall.dependency.annotations.DelegatesTo
+                public final class Consumer extends org.tavall.dependency.GenerationOwnedDependencyAccess
+                        implements DependencyAccess<Configuration, String> {
+                    public String endpoint() { return getInstance().configuration().endpoint(); }
+                }
+                """);
+        var lowered = new DependencyAccessSourceLowerer().lowerSources(sources);
+        var output = DependencyAccessTestCompiler.compileSources(lowered);
+        var first = new DependencyMap();
+        var second = new DependencyMap();
+        try (var loader = DependencyAccessTestCompiler.createClassLoader(output)) {
+            Class<?> configuration = loader.loadClass("provided.scoped.Configuration");
+            Class<?> consumer = loader.loadClass("provided.scoped.Consumer");
+            Class<?> access = loader.loadClass("provided.scoped.ConsumerDependencyAccess");
+            bootstrapGenerated(first, configuration, loader, "first");
+            bootstrapGenerated(second, configuration, loader, "second");
+            assertEquals("first", consumer.getMethod("endpoint").invoke(first.getInstance(consumer)));
+            assertEquals("second", consumer.getMethod("endpoint").invoke(second.getInstance(consumer)));
+            assertNull(DependencyMap.getDependencyMap().findInstance(access));
+        } finally {
+            first.clear();
+            second.clear();
+        }
+    }
+
+    private <T> void bootstrapGenerated(DependencyMap map, Class<T> configuration, ClassLoader loader, String endpoint)
+            throws ReflectiveOperationException {
+        map.registerInstance(configuration, configuration.getConstructor(String.class).newInstance(endpoint));
+        map.registerInstance(String.class, endpoint);
+        var helper = new DependencyInjectorHelper<Object, Object>(map);
+        helper.setBasePackage("provided.scoped");
+        helper.setupDISystem(loader);
+    }
+
+    @Test
     void authoredAccessWithGeneratedLookingNameDoesNotExpandBusinessMethods() throws Exception {
         Map<String, String> sources = new LinkedHashMap<>();
         sources.put("provided.authored.BusinessDependencyAccess", """
