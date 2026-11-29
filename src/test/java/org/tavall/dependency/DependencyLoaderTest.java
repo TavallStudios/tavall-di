@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DependencyLifecycleTest {
+class DependencyLoaderTest {
     private static final String LIFECYCLE_FIXTURE_PACKAGE =
             "org.tavall.dependency.injection.helpers.lifecyclefixtures";
 

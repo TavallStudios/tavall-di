@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class ProvidedDependencyIntegrationTest {
+class DependencyInjectorHelperProvidedDependencyIntegrationTest {
     private static final String FIXTURE_PACKAGE =
             "org.tavall.dependency.injection.helpers.providedfixtures";
 

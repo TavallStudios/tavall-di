@@ -6,7 +6,7 @@ import org.tavall.dependency.DependencyAccess;
 import org.tavall.dependency.GenerationOwnedDependencyAccess;
 import org.tavall.dependency.annotations.DelegatesTo;
 
-final class GenerationOwnedDependencyAccessTest {
+final class DependencyMapGenerationOwnedAccessIntegrationTest {
     interface Value { String value(); }
     interface Consumer { String read(); }
 
