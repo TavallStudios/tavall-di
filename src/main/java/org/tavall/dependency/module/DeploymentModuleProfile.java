@@ -11,8 +11,12 @@ import java.util.Set;
  * Immutable typed specification of a per-deployment module profile.
  *
  * <p>Defines the desired module composition for a designated runtime target and configuration
- * generation. Separates deployment profile identity from immutable artifact bytes, physical
+ * revision. Separates deployment profile identity from immutable artifact bytes, physical
  * placement, and observed runtime activation states.</p>
+ *
+ * <p>The configuration revision is a subordinate configuration CAS revision fence only: it
+ * orders compare-and-set updates of this profile definition and is never an artifact or
+ * release identity. Artifact identity is the immutable version and digest of the built bytes.</p>
  *
  * <p>A deployment profile declares explicitly enabled modules and explicitly disabled modules.
  * Conflict between enabled and disabled modules is rejected upon construction and during
@@ -24,7 +28,8 @@ import java.util.Set;
  * @param schemaVersion positive schema version of this deployment profile definition
  * @param profileId profile identity
  * @param runtimeTarget designated runtime target identity
- * @param configurationGeneration configuration generation index (non-negative)
+ * @param configurationRevision subordinate configuration CAS revision fence (non-negative);
+ *                              never an artifact or release identity
  * @param enabledModules explicit set of modules desired enabled
  * @param disabledModules explicit set of modules desired disabled
  */
@@ -32,7 +37,7 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
         long schemaVersion,
         P profileId,
         R runtimeTarget,
-        long configurationGeneration,
+        long configurationRevision,
         Set<M> enabledModules,
         Set<M> disabledModules
 ) {
@@ -44,9 +49,9 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
         }
         Objects.requireNonNull(profileId, "profileId");
         Objects.requireNonNull(runtimeTarget, "runtimeTarget");
-        if (configurationGeneration < 0) {
+        if (configurationRevision < 0) {
             throw new IllegalArgumentException(
-                    "Configuration generation must be non-negative: " + configurationGeneration
+                    "Configuration revision must be non-negative: " + configurationRevision
             );
         }
         Objects.requireNonNull(enabledModules, "enabledModules");
@@ -67,6 +72,17 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
                 throw new IllegalArgumentException("Module cannot be both enabled and disabled: " + enabled);
             }
         }
+    }
+
+    /**
+     * Returns the configuration revision fence.
+     *
+     * @return subordinate configuration CAS revision fence; never an artifact or release identity
+     * @deprecated use {@link #configurationRevision()} instead; retained for Stage A compatibility
+     */
+    @Deprecated
+    public long configurationGeneration() {
+        return configurationRevision;
     }
 
     /**
@@ -104,7 +120,7 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
             long schemaVersion,
             P profileId,
             R runtimeTarget,
-            long configurationGeneration,
+            long configurationRevision,
             Set<M> enabledModules,
             Set<M> disabledModules
     ) {
@@ -112,7 +128,7 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
                 schemaVersion,
                 profileId,
                 runtimeTarget,
-                configurationGeneration,
+                configurationRevision,
                 enabledModules,
                 disabledModules
         );
@@ -144,7 +160,7 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
         private long schemaVersion = DEFAULT_SCHEMA_VERSION;
         private P profileId;
         private R runtimeTarget;
-        private long configurationGeneration = 0L;
+        private long configurationRevision = 0L;
         private final Set<M> enabledModules = new LinkedHashSet<>();
         private final Set<M> disabledModules = new LinkedHashSet<>();
 
@@ -163,9 +179,17 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
             return this;
         }
 
-        public Builder<M, P, R> configurationGeneration(long configurationGeneration) {
-            this.configurationGeneration = configurationGeneration;
+        public Builder<M, P, R> configurationRevision(long configurationRevision) {
+            this.configurationRevision = configurationRevision;
             return this;
+        }
+
+        /**
+         * @deprecated use {@link #configurationRevision(long)} instead; retained for Stage A compatibility
+         */
+        @Deprecated
+        public Builder<M, P, R> configurationGeneration(long configurationGeneration) {
+            return configurationRevision(configurationGeneration);
         }
 
         @SafeVarargs
@@ -207,7 +231,7 @@ public record DeploymentModuleProfile<M extends CustomEnum<M>, P extends CustomE
                     schemaVersion,
                     profileId,
                     runtimeTarget,
-                    configurationGeneration,
+                    configurationRevision,
                     enabledModules,
                     disabledModules
             );

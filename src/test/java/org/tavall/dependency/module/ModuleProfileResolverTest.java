@@ -116,7 +116,7 @@ class ModuleProfileResolverTest {
                 .schemaVersion(1L)
                 .profileId(PAY_STRIPE_PROFILE)
                 .runtimeTarget(COMMERCE_RUNTIME)
-                .configurationGeneration(10L)
+                .configurationRevision(10L)
                 .enable(PAY_SYSTEM, PAY_STRIPE)
                 .disable(PAY_PAYPAL)
                 .build();
@@ -138,7 +138,7 @@ class ModuleProfileResolverTest {
         assertEquals(PAY_STRIPE_PROFILE, effective.profileId());
         assertEquals(PAY_STRIPE_PROFILE, effective.id());
         assertEquals(COMMERCE_RUNTIME, effective.runtimeTarget());
-        assertEquals(10L, effective.configurationGeneration());
+        assertEquals(10L, effective.configurationRevision());
         assertEquals(Set.of(PAY_SYSTEM, PAY_STRIPE), effective.requestedModules());
         assertEquals(Set.of(PAY_PAYPAL), effective.disabledModules());
 
@@ -155,7 +155,7 @@ class ModuleProfileResolverTest {
                 .schemaVersion(1L)
                 .profileId(PAY_PAYPAL_PROFILE)
                 .runtimeTarget(COMMERCE_RUNTIME)
-                .configurationGeneration(11L)
+                .configurationRevision(11L)
                 .enable(PAY_SYSTEM, PAY_PAYPAL)
                 .disable(PAY_STRIPE)
                 .build();
@@ -186,7 +186,7 @@ class ModuleProfileResolverTest {
                 .schemaVersion(1L)
                 .profileId(CONTENT_PROFILE_A)
                 .runtimeTarget(CONTENT_NODE)
-                .configurationGeneration(1L)
+                .configurationRevision(1L)
                 .enable(AUTO_POST_SYSTEM, CONTENT_DISCOVERY, CONTENT_VIDEO_WATCH, CONTENT_CREATIVE, CONTENT_PUBLISHING, CONTENT_REPORTING)
                 .disable(CONTENT_ENGAGEMENT, CONTENT_INBOUND)
                 .build();
@@ -235,7 +235,7 @@ class ModuleProfileResolverTest {
                 .schemaVersion(1L)
                 .profileId(CONTENT_PROFILE_B)
                 .runtimeTarget(CONTENT_NODE)
-                .configurationGeneration(2L)
+                .configurationRevision(2L)
                 .enable(AUTO_POST_SYSTEM, CONTENT_CREATIVE, CONTENT_REPORTING)
                 .disable(CONTENT_DISCOVERY, CONTENT_VIDEO_WATCH, CONTENT_ENGAGEMENT, CONTENT_INBOUND, CONTENT_PUBLISHING)
                 .build();
@@ -294,7 +294,7 @@ class ModuleProfileResolverTest {
                 .schemaVersion(1L)
                 .profileId(PAY_STRIPE_PROFILE)
                 .runtimeTarget(COMMERCE_RUNTIME)
-                .configurationGeneration(1L)
+                .configurationRevision(1L)
                 .enable(PAY_STRIPE)
                 .disable(PAY_SYSTEM) // Required by PAY_STRIPE!
                 .build();
@@ -324,7 +324,7 @@ class ModuleProfileResolverTest {
                 .schemaVersion(2L) // Unsupported schema version!
                 .profileId(PAY_STRIPE_PROFILE)
                 .runtimeTarget(COMMERCE_RUNTIME)
-                .configurationGeneration(0L)
+                .configurationRevision(0L)
                 .enable(PAY_SYSTEM, PAY_STRIPE)
                 .disable(PAY_PAYPAL)
                 .build();
@@ -348,7 +348,7 @@ class ModuleProfileResolverTest {
                 .schemaVersion(1L)
                 .profileId(PAY_STRIPE_PROFILE)
                 .runtimeTarget(COMMERCE_RUNTIME)
-                .configurationGeneration(0L)
+                .configurationRevision(0L)
                 .enable(PAY_SYSTEM, PAY_STRIPE)
                 .disable(misspelledDisabled)
                 .build();
@@ -382,7 +382,7 @@ class ModuleProfileResolverTest {
                 )
         );
 
-        // Negative configuration generation
+        // Negative configuration revision
         assertThrows(
                 IllegalArgumentException.class,
                 () -> DeploymentModuleProfile.of(
@@ -459,6 +459,38 @@ class ModuleProfileResolverTest {
                         "Constructor must be private for " + clazz.getSimpleName());
             }
         }
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void deprecatedConfigurationGenerationDelegatesIdentically() {
+        DeploymentModuleProfile<ModuleId, ProfileId, RuntimeTargetId> profile = DeploymentModuleProfile.<ModuleId, ProfileId, RuntimeTargetId>builder()
+                .schemaVersion(1L)
+                .profileId(PAY_STRIPE_PROFILE)
+                .runtimeTarget(COMMERCE_RUNTIME)
+                .configurationRevision(42L)
+                .enable(PAY_SYSTEM)
+                .build();
+
+        assertEquals(42L, profile.configurationRevision());
+        assertEquals(profile.configurationRevision(), profile.configurationGeneration());
+
+        // The deprecated builder delegator sets the same revision fence.
+        DeploymentModuleProfile<ModuleId, ProfileId, RuntimeTargetId> viaDeprecatedBuilder = DeploymentModuleProfile.<ModuleId, ProfileId, RuntimeTargetId>builder()
+                .schemaVersion(1L)
+                .profileId(PAY_STRIPE_PROFILE)
+                .runtimeTarget(COMMERCE_RUNTIME)
+                .configurationGeneration(43L)
+                .enable(PAY_SYSTEM)
+                .build();
+        assertEquals(43L, viaDeprecatedBuilder.configurationRevision());
+        assertEquals(43L, viaDeprecatedBuilder.configurationGeneration());
+
+        // The effective profile carries the revision; its deprecated accessor delegates identically.
+        EffectiveDeploymentModuleProfile<ModuleId, ProfileId, RuntimeTargetId> effective = new ModuleProfileResolver<ModuleId, ProfileId>()
+                .resolve(profile, Set.of(PAY_SYSTEM), module -> List.of());
+        assertEquals(42L, effective.configurationRevision());
+        assertEquals(effective.configurationRevision(), effective.configurationGeneration());
     }
 
     @Test

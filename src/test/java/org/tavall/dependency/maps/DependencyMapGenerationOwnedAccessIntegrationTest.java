@@ -221,4 +221,66 @@ final class DependencyMapGenerationOwnedAccessIntegrationTest {
         assertSame(original, map.getInstance(Consumer.class));
         assertEquals("prev", original.read());
     }
+
+    @SuppressWarnings("deprecation")
+    public static final class LegacyHookConsumer extends GenerationOwnedDependencyAccess implements Consumer {
+        int legacyHookCalls;
+        @Override protected void onDependencyGenerationUnbound() { legacyHookCalls++; }
+        @Override public String read() { return "legacy"; }
+    }
+
+    public static final class EpochHookConsumer extends GenerationOwnedDependencyAccess implements Consumer {
+        int epochHookCalls;
+        @Override protected void onDependencyEpochUnbound() { epochHookCalls++; }
+        @Override public String read() { return "epoch"; }
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void epochPrimaryAndDeprecatedGenerationNamesDelegateIdentically() {
+        DependencyMap map = new DependencyMap();
+        map.registerInstance(Value.class, () -> "value");
+        BoundConsumer bound = map.registerInstance(BoundConsumer.class, new BoundConsumer());
+        assertTrue(bound.isDependencyEpochOwnedBy(map));
+        assertTrue(bound.isDependencyGenerationOwnedBy(map));
+        assertFalse(bound.isDependencyEpochRetired());
+        assertFalse(bound.isDependencyGenerationRetired());
+
+        // Bind through the deprecated name, unbind through the epoch primary.
+        BoundConsumer direct = new BoundConsumer();
+        direct.bindDependencyGeneration(map);
+        assertTrue(direct.isDependencyEpochOwnedBy(map));
+        direct.unbindDependencyEpoch(map);
+        assertTrue(direct.isDependencyEpochRetired());
+        assertTrue(direct.isDependencyGenerationRetired());
+
+        // Bind through the epoch primary, unbind through the deprecated name.
+        BoundConsumer direct2 = new BoundConsumer();
+        direct2.bindDependencyEpoch(map);
+        assertTrue(direct2.isDependencyGenerationOwnedBy(map));
+        direct2.unbindDependencyGeneration(map);
+        assertTrue(direct2.isDependencyGenerationRetired());
+
+        // Map detach drives the epoch primary internally and retires the bound instance.
+        map.clear();
+        assertTrue(bound.isDependencyEpochRetired());
+        assertTrue(bound.isDependencyGenerationRetired());
+    }
+
+    @Test
+    void legacyUnboundHookStillRunsViaEpochPrimaryUnbind() {
+        DependencyMap map = new DependencyMap();
+        LegacyHookConsumer legacy = map.registerInstance(LegacyHookConsumer.class, new LegacyHookConsumer());
+        assertEquals(0, legacy.legacyHookCalls);
+        map.removeDependency(LegacyHookConsumer.class);
+        assertEquals(1, legacy.legacyHookCalls);
+        assertTrue(legacy.isDependencyEpochRetired());
+
+        DependencyMap second = new DependencyMap();
+        EpochHookConsumer epoch = second.registerInstance(EpochHookConsumer.class, new EpochHookConsumer());
+        assertEquals(0, epoch.epochHookCalls);
+        second.clear();
+        assertEquals(1, epoch.epochHookCalls);
+        assertTrue(epoch.isDependencyEpochRetired());
+    }
 }

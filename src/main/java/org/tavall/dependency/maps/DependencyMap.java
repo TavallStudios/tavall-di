@@ -276,7 +276,7 @@ public class DependencyMap
         for (Map.Entry<Class<?>, IDependencyMetaData<?, ?>> entry : entrySet()) {
             if (displaced.contains(entry.getValue())) previous.put(entry.getKey(), entry.getValue());
         }
-        owned.bindDependencyGeneration(dependencyAccessMap());
+        owned.bindDependencyEpoch(dependencyAccessMap());
         DependencyMetaData metadata = new DependencyMetaData(dependencyAccessMap());
         metadata.bindDependencyInstance(dependencyType, instance.getClass(), new DependencyInterface(dependencyType),
                 new DependencyInstance(instance.getClass()), instance, supplier);
@@ -288,7 +288,7 @@ public class DependencyMap
         } catch (RuntimeException | Error failure) {
             tokens.forEach(super::remove);
             super.putAll(previous);
-            try { owned.unbindDependencyGeneration(dependencyAccessMap()); }
+            try { owned.unbindDependencyEpoch(dependencyAccessMap()); }
             catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
             throw failure;
         }
@@ -298,7 +298,7 @@ public class DependencyMap
 
     private void detach(Object instance) {
         if (instance instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
-            owned.unbindDependencyGeneration(dependencyAccessMap());
+            owned.unbindDependencyEpoch(dependencyAccessMap());
         }
     }
 
@@ -396,7 +396,7 @@ public class DependencyMap
         }
 
         if (metaData.getDependencyInstance() instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned
-                && !owned.isDependencyGenerationOwnedBy(dependencyAccessMap())) {
+                && !owned.isDependencyEpochOwnedBy(dependencyAccessMap())) {
             throw new IllegalStateException("A child map cannot replace its parent's dependency generation");
         }
         T replacement = supplier.get();
@@ -420,7 +420,7 @@ public class DependencyMap
         validateAccessOwner(replacement);
         Object original = metaData.getDependencyInstance();
         if (replacement instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
-            owned.bindDependencyGeneration(dependencyAccessMap());
+            owned.bindDependencyEpoch(dependencyAccessMap());
         }
         ((IDependencyMetaData) metaData).replaceDependencyInstance(() -> replacement);
         if (original != replacement) detach(original);
