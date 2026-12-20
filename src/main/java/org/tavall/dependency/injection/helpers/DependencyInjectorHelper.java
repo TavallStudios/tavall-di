@@ -252,7 +252,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
                 if (dependencyMetaData.getDependencyInstance()
                         instanceof org.tavall.dependency.GenerationOwnedDependencyAccess owned) {
                     // Metadata publication bypasses registerInstance; bind before any declared input or lifecycle runs.
-                    owned.bindDependencyGeneration(dependencyMap);
+                    owned.bindDependencyEpoch(dependencyMap);
                 } else if (dependencyMetaData.getDependencyInstance() instanceof org.tavall.dependency.IDependencyAccess access
                         && access.getDependencyMap() != dependencyMap) {
                     throw new IllegalArgumentException("Typed dependency access must use its owning generation map");

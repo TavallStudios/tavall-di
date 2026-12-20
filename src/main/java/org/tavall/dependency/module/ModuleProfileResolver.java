@@ -110,7 +110,7 @@ public class ModuleProfileResolver<M extends CustomEnum<M>, P extends CustomEnum
                 profile.schemaVersion(),
                 profile.profileId(),
                 profile.runtimeTarget(),
-                profile.configurationGeneration(),
+                profile.configurationRevision(),
                 profile.enabledModules(),
                 profile.disabledModules(),
                 loadOrder

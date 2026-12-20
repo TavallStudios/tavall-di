@@ -70,11 +70,11 @@ public final class InvocationDependencyScope implements AutoCloseable {
             throw new IllegalStateException("Invocation dependency scope is closed");
         }
         synchronized (current) {
-            if (parent != current || !owner.isDependencyGenerationOwnedBy(current)) {
+            if (parent != current || !owner.isDependencyEpochOwnedBy(current)) {
                 throw new IllegalStateException("Invocation dependency scope is closed");
             }
             T result = action.apply(current);
-            if (parent != current || !owner.isDependencyGenerationOwnedBy(current)) {
+            if (parent != current || !owner.isDependencyEpochOwnedBy(current)) {
                 throw new IllegalStateException("Invocation dependency scope is closed");
             }
             return result;

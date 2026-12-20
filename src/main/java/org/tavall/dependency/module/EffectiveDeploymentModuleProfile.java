@@ -18,7 +18,8 @@ import java.util.Set;
  * @param schemaVersion schema version of the source deployment profile
  * @param profileId profile identity
  * @param runtimeTarget designated runtime target identity
- * @param configurationGeneration configuration generation index
+ * @param configurationRevision subordinate configuration CAS revision fence;
+ *                              never an artifact or release identity
  * @param requestedModules initially requested enabled modules
  * @param disabledModules explicit disabled modules
  * @param loadOrder dependency-first load order of active modules
@@ -27,7 +28,7 @@ public record EffectiveDeploymentModuleProfile<M extends CustomEnum<M>, P extend
         long schemaVersion,
         P profileId,
         R runtimeTarget,
-        long configurationGeneration,
+        long configurationRevision,
         Set<M> requestedModules,
         Set<M> disabledModules,
         List<M> loadOrder
@@ -38,9 +39,9 @@ public record EffectiveDeploymentModuleProfile<M extends CustomEnum<M>, P extend
         }
         Objects.requireNonNull(profileId, "profileId");
         Objects.requireNonNull(runtimeTarget, "runtimeTarget");
-        if (configurationGeneration < 0) {
+        if (configurationRevision < 0) {
             throw new IllegalArgumentException(
-                    "Configuration generation must be non-negative: " + configurationGeneration
+                    "Configuration revision must be non-negative: " + configurationRevision
             );
         }
         Objects.requireNonNull(requestedModules, "requestedModules");
@@ -50,6 +51,17 @@ public record EffectiveDeploymentModuleProfile<M extends CustomEnum<M>, P extend
         requestedModules = Collections.unmodifiableSet(new LinkedHashSet<>(requestedModules));
         disabledModules = Collections.unmodifiableSet(new LinkedHashSet<>(disabledModules));
         loadOrder = List.copyOf(loadOrder);
+    }
+
+    /**
+     * Returns the configuration revision fence.
+     *
+     * @return subordinate configuration CAS revision fence; never an artifact or release identity
+     * @deprecated use {@link #configurationRevision()} instead; retained for Stage A compatibility
+     */
+    @Deprecated
+    public long configurationGeneration() {
+        return configurationRevision;
     }
 
     /**
