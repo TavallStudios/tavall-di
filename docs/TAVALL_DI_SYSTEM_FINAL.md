@@ -8,7 +8,7 @@ Tavall DI owns dependency discovery, token delegation, metadata ownership, insta
 > behavior → interface / contract → tavall-di → implementation
 > ```
 >
-> For any Tavall-owned class, the default assumption is that it participates in `tavall-di`. Do NOT ask "Should this class use DI?" Ask "What explicit reason does this class have not to be DI-managed?"
+> Register Tavall-owned services, handlers, and other behavioral components under their contracts. Value types and code at actual composition boundaries follow their existing architecture rules.
 
 This document is the authoritative final system contract. The detailed production and test access rankings live in [Tavall DI Access Styles](DI_ACCESS_STYLES.md).
 
@@ -18,7 +18,6 @@ Tavall DI does not own application-domain bundle contents, platform lifecycle po
 
 - [`@DelegatesTo`](../src/main/java/org/tavall/dependency/annotations/DelegatesTo.java)
 - [`@CompositionBoundary`](../src/main/java/org/tavall/dependency/annotations/CompositionBoundary.java)
-- [`@ExplicitNonDi`](../src/main/java/org/tavall/dependency/annotations/ExplicitNonDi.java)
 - [`DependencyMap`](../src/main/java/org/tavall/dependency/maps/DependencyMap.java)
 - [`IDependencyMap`](../src/main/java/org/tavall/dependency/maps/interfaces/IDependencyMap.java)
 - [`DependencyMetaData`](../src/main/java/org/tavall/dependency/metadata/DependencyMetaData.java)

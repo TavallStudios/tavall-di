@@ -13,7 +13,6 @@ import org.tavall.dependency.DependencyAccess;
 import org.tavall.dependency.IDependencyAccess;
 import org.tavall.dependency.annotations.CompositionBoundary;
 import org.tavall.dependency.annotations.DelegatesTo;
-import org.tavall.dependency.annotations.ExplicitNonDi;
 
 import java.lang.reflect.Modifier;
 import java.util.Set;
@@ -129,9 +128,6 @@ public final class DiArchitectureSemantics {
             return false;
         }
         if (type.isRecord() || type.isEnum() || Throwable.class.isAssignableFrom(type)) {
-            return true;
-        }
-        if (type.isAnnotationPresent(ExplicitNonDi.class)) {
             return true;
         }
         String simpleName = type.getSimpleName();
