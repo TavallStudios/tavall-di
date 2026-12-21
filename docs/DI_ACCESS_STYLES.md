@@ -43,7 +43,7 @@ The target access model distinguishes **ordinary consumers** from **DI infrastru
   - `IDependencyAccess`
   - `IDependencyMap` / `DependencyMap`
   - `IDependencyMetaData`
-  - `@CompositionBoundary` (composition roots, bootstrap, factories)
+  - `@GeneratedDependencyAccess` (internal marker emitted by the source lowerer for generated access views; not a consumer composition boundary)
   - `DependencyLoader` (tests, scoped fixtures, compatibility migration only)
 
 `IDependencyInjectableConcrete` and `IDependencyInjectableInterface` are retired markers. `@DelegatesTo` is sufficient to declare a managed concrete and its tokens.
@@ -371,19 +371,19 @@ The call site is identical. The declaration decides whether `getInstance()` retu
 
 ---
 
-# Style 4: Direct Map Lookup (Infrastructure & Composition Roots Only)
+# Style 4: Direct Map Lookup (DI Infrastructure Only)
 
 ## Production Rank
 
-**Infrastructure & Composition Boundaries Only.** Ordinary production consumers MUST NOT use direct map lookup.
+**DI infrastructure only.** Ordinary production consumers MUST NOT use direct map lookup. There is no composition-boundary annotation that exempts consumer classes; production classes register through `@DelegatesTo` annotation-driven discovery and access dependencies through `DependencyAccess<...>`.
 
 ## Shape
 
 ```java
-@CompositionBoundary(type = CompositionBoundaryType.BOOTSTRAP)
-public final class ModuleBootstrap {
-    public void configure(DependencyMap map) {
-        map.register(IPlayerData.class, new PlayerDataImpl());
+// Internal DI infrastructure only (org.tavall.dependency.*)
+final class DependencyMapRegistrar {
+    void configure(IDependencyMap map) {
+        map.registerInstance(IPlayerData.class, new PlayerDataImpl());
     }
 }
 ```

@@ -11,7 +11,6 @@ package org.tavall.dependency.architecture;
 
 import org.tavall.dependency.DependencyAccess;
 import org.tavall.dependency.IDependencyAccess;
-import org.tavall.dependency.annotations.CompositionBoundary;
 import org.tavall.dependency.annotations.DelegatesTo;
 
 import java.lang.reflect.Modifier;
@@ -22,12 +21,6 @@ import java.util.Set;
  * tavall-di runtime and Tavall-Architecture-Tests enforcement.
  */
 public final class DiArchitectureSemantics {
-
-    private static final Set<String> APPROVED_BOUNDARY_SUFFIXES = Set.of(
-            "Bootstrap",
-            "CompositionRoot",
-            "Factory"
-    );
 
     private static final Set<String> DATA_VALUE_SUFFIXES = Set.of(
             "Data",
@@ -86,38 +79,6 @@ public final class DiArchitectureSemantics {
     }
 
     /**
-     * Determines whether a type or location is an approved composition boundary.
-     *
-     * @param type the candidate class
-     * @return {@code true} if direct construction or map registration is authorized
-     */
-    public static boolean isApprovedCompositionBoundary(Class<?> type) {
-        if (type == null) {
-            return false;
-        }
-        if (type.isAnnotationPresent(CompositionBoundary.class)) {
-            return true;
-        }
-        Package pkg = type.getPackage();
-        if (pkg != null && pkg.isAnnotationPresent(CompositionBoundary.class)) {
-            return true;
-        }
-        String className = type.getName();
-        if (className.startsWith("org.tavall.dependency.")) {
-            return true;
-        }
-        if (className.contains(".bootstrap.") || className.contains(".composition.")) {
-            return true;
-        }
-        for (String suffix : APPROVED_BOUNDARY_SUFFIXES) {
-            if (className.endsWith(suffix)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Determines whether a type is an explicit exception to DI participation.
      *
      * @param type the candidate class
@@ -139,7 +100,7 @@ public final class DiArchitectureSemantics {
                 return true;
             }
         }
-        return isApprovedCompositionBoundary(type);
+        return false;
     }
 
     /**
@@ -174,6 +135,6 @@ public final class DiArchitectureSemantics {
         if (callerType == null) {
             return true;
         }
-        return !isApprovedCompositionBoundary(callerType);
+        return !callerType.getName().startsWith("org.tavall.dependency.");
     }
 }

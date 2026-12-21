@@ -5,14 +5,13 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.tavall.dependency.access.DependencyAccessSourceLowerer;
-import org.tavall.dependency.annotations.CompositionBoundary;
+import org.tavall.dependency.access.GeneratedDependencyAccess;
 import org.tavall.dependency.annotations.DelegatesTo;
 import org.tavall.dependency.maps.DependencyMap;
 import org.tavall.dependency.maps.interfaces.IDependencyMap;
 import org.tavall.dependency.metadata.interfaces.IDependencyMetaData;
 
 /** One invocation's supplied values and typed adapters, owned by a live DI generation. */
-@CompositionBoundary("Invocation adapter and value binding")
 public final class InvocationDependencyScope implements AutoCloseable {
     private GenerationOwnedDependencyAccess owner;
     private final Set<Class<?>> valueTypes;
@@ -106,8 +105,7 @@ public final class InvocationDependencyScope implements AutoCloseable {
                 if (existing != null || valueTypes.contains(type)) {
                     return require(type, existing);
                 }
-                CompositionBoundary boundary = type.getAnnotation(CompositionBoundary.class);
-                if (boundary == null || !boundary.value().equals(DependencyAccessSourceLowerer.class.getName())) {
+                if (!type.isAnnotationPresent(GeneratedDependencyAccess.class)) {
                     return require(type, current.findInstance(type));
                 }
                 try {

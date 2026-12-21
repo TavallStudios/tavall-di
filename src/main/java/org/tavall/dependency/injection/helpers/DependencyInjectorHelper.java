@@ -11,8 +11,7 @@ package org.tavall.dependency.injection.helpers;
 
 import org.tavall.dependency.IDependencyFactory;
 import org.tavall.dependency.DependencyAccess;
-import org.tavall.dependency.access.DependencyAccessSourceLowerer;
-import org.tavall.dependency.annotations.CompositionBoundary;
+import org.tavall.dependency.access.GeneratedDependencyAccess;
 import org.tavall.dependency.annotations.Inject;
 import org.tavall.dependency.maps.interfaces.IDependencyMap;
 import org.tavall.dependency.IDependencyInjectableInterface;
@@ -422,8 +421,7 @@ public class DependencyInjectorHelper<INTERFACE, INSTANCE>
                 || instance instanceof DependencyAccess<?>) {
             return false;
         }
-        CompositionBoundary boundary = instance.getClass().getAnnotation(CompositionBoundary.class);
-        return boundary != null && DependencyAccessSourceLowerer.class.getName().equals(boundary.value());
+        return instance.getClass().isAnnotationPresent(GeneratedDependencyAccess.class);
     }
 
     private void initializeGeneratedInputs(Object access, BootstrapInitialization initialization, Object owner) {
