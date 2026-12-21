@@ -76,17 +76,6 @@ publishing {
         if (!exactSourceRepository.isNullOrBlank()) {
             maven { name = "TavallExactSource"; url = uri(exactSourceRepository) }
         }
-        val token = providers.environmentVariable("GITHUB_TOKEN")
-        if (token.isPresent) {
-            maven {
-                name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/TavallStudios/tavall-di")
-                credentials {
-                    username = providers.environmentVariable("GITHUB_ACTOR").orNull
-                    password = token.get()
-                }
-            }
-        }
     }
 }
 
