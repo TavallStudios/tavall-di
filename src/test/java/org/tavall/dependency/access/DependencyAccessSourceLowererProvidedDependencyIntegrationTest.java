@@ -1,7 +1,6 @@
 package org.tavall.dependency.access;
 
 import org.junit.jupiter.api.Test;
-import org.tavall.dependency.annotations.CompositionBoundary;
 import org.tavall.dependency.injection.helpers.DependencyInjectorHelper;
 import org.tavall.dependency.maps.DependencyMap;
 import java.util.LinkedHashMap;
@@ -59,10 +58,8 @@ class DependencyAccessSourceLowererProvidedDependencyIntegrationTest {
             helper.setupDISystem(loader);
             Object consumer = map.getInstance(loader.loadClass("provided.generated.Consumer"));
             assertEquals(4L, consumer.getClass().getMethod("timeoutSeconds").invoke(consumer));
-            CompositionBoundary generatedBoundary = loader.loadClass("provided.generated.ConsumerDependencyAccess")
-                    .getAnnotation(CompositionBoundary.class);
-            assertNotNull(generatedBoundary);
-            assertEquals(DependencyAccessSourceLowerer.class.getName(), generatedBoundary.value());
+            assertNotNull(loader.loadClass("provided.generated.ConsumerDependencyAccess")
+                    .getAnnotation(GeneratedDependencyAccess.class));
             assertSame(map.getInstance(java.net.http.HttpClient.class), map.getInstance(java.net.http.HttpClient.class));
         } finally { map.clear(); }
     }
@@ -139,7 +136,7 @@ class DependencyAccessSourceLowererProvidedDependencyIntegrationTest {
             Object consumer = map.getInstance(loader.loadClass("provided.authored.Consumer"));
             Object businessAccess = map.getInstance(loader.loadClass("provided.authored.BusinessDependencyAccess"));
             assertEquals("business-endpoint", consumer.getClass().getMethod("endpoint").invoke(consumer));
-            assertFalse(businessAccess.getClass().isAnnotationPresent(CompositionBoundary.class));
+            assertFalse(businessAccess.getClass().isAnnotationPresent(GeneratedDependencyAccess.class));
         } finally {
             map.clear();
         }

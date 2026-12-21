@@ -10,16 +10,9 @@ import org.tavall.dependency.composition.DependencyBundleFactory;
 class DiArchitectureSemanticsTest {
 
     @Test
-    void compositionBoundaryRecognizesApprovedTypes() {
-        assertTrue(DiArchitectureSemantics.isApprovedCompositionBoundary(DependencyLoader.class));
-        assertTrue(DiArchitectureSemantics.isApprovedCompositionBoundary(DependencyBundleFactory.class));
-        assertFalse(DiArchitectureSemantics.isApprovedCompositionBoundary(String.class));
-        assertFalse(DiArchitectureSemantics.isApprovedCompositionBoundary(null));
-    }
-
-    @Test
-    void directMapAccessProhibitedOutsideCompositionBoundary() {
+    void directMapAccessProhibitedOutsideDependencyInfrastructure() {
         assertFalse(DiArchitectureSemantics.isDirectMapAccessProhibited(DependencyLoader.class));
+        assertFalse(DiArchitectureSemantics.isDirectMapAccessProhibited(DependencyBundleFactory.class));
         assertTrue(DiArchitectureSemantics.isDirectMapAccessProhibited(String.class));
         assertTrue(DiArchitectureSemantics.isDirectMapAccessProhibited(null));
     }

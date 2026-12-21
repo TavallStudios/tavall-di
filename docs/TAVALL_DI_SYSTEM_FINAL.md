@@ -17,7 +17,7 @@ Tavall DI does not own application-domain bundle contents, platform lifecycle po
 # Design Sources
 
 - [`@DelegatesTo`](../src/main/java/org/tavall/dependency/annotations/DelegatesTo.java)
-- [`@CompositionBoundary`](../src/main/java/org/tavall/dependency/annotations/CompositionBoundary.java)
+- [`@GeneratedDependencyAccess`](../src/main/java/org/tavall/dependency/access/GeneratedDependencyAccess.java)
 - [`DependencyMap`](../src/main/java/org/tavall/dependency/maps/DependencyMap.java)
 - [`IDependencyMap`](../src/main/java/org/tavall/dependency/maps/interfaces/IDependencyMap.java)
 - [`DependencyMetaData`](../src/main/java/org/tavall/dependency/metadata/DependencyMetaData.java)
@@ -60,7 +60,7 @@ dependency token
 Generated access classes, authored bundles, compatibility loaders, and direct map calls must resolve to that same metadata-owned instance. They must not create a second container or instance cache.
 
 - **Ordinary Consumers:** Depend on contracts/interfaces. Access dependencies through typed `DependencyAccess<...>`.
-- **Infrastructure & Composition Roots:** Configure `DependencyMap` and metadata directly at designated `@CompositionBoundary` sites. Ordinary consumers MUST NOT interact with `DependencyMap` directly.
+- **DI Infrastructure:** `org.tavall.dependency.*` infrastructure configures `DependencyMap` and metadata directly. Ordinary consumers MUST NOT interact with `DependencyMap` directly, and there is no composition-boundary annotation that exempts consumer classes.
 
 `DependencyMap` remains a `ConcurrentHashMap<Class<?>, IDependencyMetaData<?, ?>>`. Inherited map mutation stays available for advanced or framework use. Named Tavall DI APIs validate coherent registration and replacement; raw inherited operations remain intentionally sharp.
 
