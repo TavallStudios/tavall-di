@@ -10,7 +10,7 @@ extra["versionTagPrefix"] = "tavall-di"
 version = providers.gradleProperty("tavallDiVersion").orElse("1.2.1").get()
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    toolchain.languageVersion = JavaLanguageVersion.of(27)
     withSourcesJar()
     withJavadocJar()
 }
